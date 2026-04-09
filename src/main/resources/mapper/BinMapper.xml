@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.lj.bin.mapper.BinMapper">
+
+    <!-- SQL 定义 -->
+    <resultMap id="BinMap" type="com.lj.bin.domain.Bin">
+        <id property="id" column="bin_id"/>
+        <result property="type" column="bin_type"/>
+        <result property="status" column="status"/>
+        <result property="createBy" column="create_by"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateBy" column="update_by"/>
+        <result property="updateTime" column="update_time"/>
+        <result property="remark" column="remark"/>
+        <collection property="messages" ofType="com.lj.bin.domain.Message">
+            <id property="id" column="message_id"/>                  <!-- 主键 -->
+            <result property="messagetype" column="message_type"/>       <!-- 普通字段 -->
+            <result property="status" column="status"/>
+            <result property="createBy" column="create_by"/>
+            <result property="createTime" column="create_time"/>
+            <result property="updateBy" column="update_by"/>
+            <result property="updateTime" column="update_time"/>
+            <result property="remark" column="remark"/>
+        </collection>
+
+    </resultMap>
+
+
+    <select id="getAllByBid" resultMap="BinMap">
+    SELECT
+        bi.bin_id,
+        bi.bin_type,
+        bi.status,
+        bi.create_by,
+        bi.create_time,
+        bi.update_by,
+        bi.update_time,
+        bi.remark,
+
+        bm.message_id,
+        bm.message_type,
+        bm.status AS message_status,
+        bm.create_by AS message_create_by,
+        bm.create_time AS message_create_time,
+        bm.update_by AS message_update_by,
+        bm.update_time AS message_update_time,
+        bm.remark AS message_remark
+    FROM
+        bin_info bi,
+        bin_message bm
+    WHERE
+        bi.bin_id = bm.binid
+        AND bi.bin_id = #{bid}
+</select>
+
+
+</mapper>

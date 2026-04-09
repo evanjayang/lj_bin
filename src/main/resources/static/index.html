@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lj Bin Management - Enhanced</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+            padding: 20px;
+            background-color: #f8f9fa;
+        }
+        .container {
+            max-width: 1200px;
+        }
+        .card {
+            margin-bottom: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .api-section {
+            border-left: 4px solid #0d6efd;
+            padding-left: 15px;
+            margin-bottom: 25px;
+        }
+        .token-display {
+            font-family: monospace;
+            background-color: #f1f3f4;
+            padding: 10px;
+            border-radius: 4px;
+            word-break: break-all;
+            font-size: 0.9em;
+            max-height: 150px;
+            overflow-y: auto;
+        }
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 5px;
+        }
+        .status-connected {
+            background-color: #28a745;
+        }
+        .status-disconnected {
+            background-color: #dc3545;
+        }
+        .toast-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1055;
+        }
+        .form-control.is-invalid {
+            border-color: #dc3545;
+            background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' width='12' height='12' fill='none' stroke='%23dc3545'%3e%3ccircle cx='6' cy='6' r='4.5'/%3e%3cpath stroke-linejoin='round' d='M5.8 3.6h.4L6 6.5z'/%3e%3ccircle cx='6' cy='8.2' r='.6' fill='%23dc3545' stroke='none'/%3e%3c/svg%3e");
+        }
+        .invalid-feedback {
+            display: none;
+            width: 100%;
+            margin-top: 0.25rem;
+            font-size: 0.875em;
+            color: #dc3545;
+        }
+        .form-control.is-invalid ~ .invalid-feedback {
+            display: block;
+        }
+
+        /* Mobile optimizations */
+        @media (max-width: 768px) {
+            .container {
+                max-width: 100%;
+                padding: 10px;
+            }
+            .btn {
+                padding: 12px 24px;
+                font-size: 16px;
+            }
+            .token-display {
+                font-size: 0.7em;
+                max-height: 100px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Toast container for notifications -->
+    <div class="toast-container"></div>
+
+    <div class="container">
+        <header class="my-4">
+            <h1 class="display-5">Lj Bin Management</h1>
+            <p class="lead">Enhanced frontend with better error handling and UX</p>
+            <div class="alert alert-info">
+                <strong>Note:</strong> This version uses relative paths and works when served from Spring Boot's static resources.
+                <div class="mt-2">
+                    <small>Version: Enhanced 1.0 | Fixes: Better error handling, loading states, improved UX</small>
+                </div>
+            </div>
+        </header>
+
+        <!-- Connection Status -->
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Connection Status</h5>
+                <button id="checkConnectionBtn" class="btn btn-sm btn-outline-primary">Check Connection</button>
+            </div>
+            <div class="card-body">
+                <div id="connectionStatus">
+                    <span class="status-indicator status-disconnected"></span>
+                    <span>Backend not connected</span>
+                </div>
+                <div class="mt-2">
+                    <small class="text-muted">Last checked: <span id="lastChecked">Never</span></small>
+                </div>
+            </div>
+        </div>
+
+        <!-- Login Section -->
+        <div class="api-section">
+            <h3>User Authentication</h3>
+            <p>Login to get a JWT token for API access</p>
+
+            <div class="card">
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label for="username" class="form-label">Username</label>
+                        <input type="text" class="form-control" id="username" placeholder="Enter username" required>
+                        <div class="invalid-feedback">Username is required</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="password" class="form-label">Password</label>
+                        <input type="password" class="form-control" id="password" placeholder="Enter password" required>
+                        <div class="invalid-feedback">Password is required</div>
+                    </div>
+                    <button id="loginBtn" class="btn btn-primary">
+                        <span class="btn-text">Login</span>
+                    </button>
+                </div>
+            </div>
+
+            <div id="tokenSection" class="mt-3" style="display: none;">
+                <h5>JWT Token <small class="text-muted" id="tokenExpiry"></small></h5>
+                <div class="token-display" id="tokenDisplay"></div>
+                <div class="mt-2">
+                    <button id="logoutBtn" class="btn btn-sm btn-outline-danger">Logout</button>
+                    <button id="copyTokenBtn" class="btn btn-sm btn-outline-secondary">Copy Token</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bin Operations -->
+        <div class="api-section">
+            <h3>Bin Operations</h3>
+            <p>Get bin details by ID</p>
+
+            <div class="card">
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label for="binId" class="form-label">Bin ID</label>
+                        <input type="number" class="form-control" id="binId" placeholder="Enter bin ID" min="1" required>
+                        <div class="invalid-feedback">Please enter a valid bin ID (minimum 1)</div>
+                    </div>
+                    <button id="getBinBtn" class="btn btn-success">
+                        <span class="btn-text">Get Bin Details</span>
+                    </button>
+                </div>
+            </div>
+
+            <div id="binResult" class="mt-3" style="display: none;">
+                <h5>Bin Details</h5>
+                <pre id="binDetails" class="bg-light p-3 rounded"></pre>
+            </div>
+        </div>
+
+        <!-- Message Operations -->
+        <div class="api-section">
+            <h3>Message Operations</h3>
+            <p>Get messages by ID or paginated list</p>
+
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="card h-100">
+                        <div class="card-body">
+                            <h6>Get Message by ID</h6>
+                            <div class="mb-3">
+                                <label for="messageId" class="form-label">Message ID</label>
+                                <input type="number" class="form-control" id="messageId" placeholder="Enter message ID" min="1" required>
+                                <div class="invalid-feedback">Please enter a valid message ID (minimum 1)</div>
+                            </div>
+                            <button id="getMessageBtn" class="btn btn-info">
+                                <span class="btn-text">Get Message</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="card h-100">
+                        <div class="card-body">
+                            <h6>Get All Messages (Paginated)</h6>
+                            <div class="mb-3">
+                                <label for="pageNumber" class="form-label">Page Number</label>
+                                <input type="number" class="form-control" id="pageNumber" value="1" min="1" required>
+                                <div class="invalid-feedback">Please enter a valid page number (minimum 1)</div>
+                            </div>
+                            <button id="getAllMessagesBtn" class="btn btn-warning">
+                                <span class="btn-text">Get All Messages</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="messageResult" class="mt-3" style="display: none;">
+                <h5>Message Results</h5>
+                <pre id="messageDetails" class="bg-light p-3 rounded"></pre>
+            </div>
+        </div>
+
+        <!-- Response Log -->
+        <div class="api-section">
+            <h3>API Response Log</h3>
+            <div class="card">
+                <div class="card-body">
+                    <div id="responseLog" class="response-log">
+                        <div class="text-muted">API responses will appear here...</div>
+                    </div>
+                    <div class="mt-2">
+                        <button id="clearLogBtn" class="btn btn-sm btn-outline-secondary">Clear Log</button>
+                        <button id="exportLogBtn" class="btn btn-sm btn-outline-info">Export Log</button>
+                        <span class="text-muted ms-2">Showing last <span id="logCount">0</span> entries</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <footer class="mt-5 mb-4 text-center text-muted">
+            <p>Lj Bin Frontend &copy; 2023 | Enhanced Version | Served from Spring Boot static resources</p>
+            <small>Fixed: Better error handling, loading states, input validation, mobile responsiveness</small>
+        </footer>
+    </div>
+
+    <!-- Bootstrap JS Bundle -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+    <!-- Main JavaScript -->
+    <script>
+        // Enhanced Configuration - Use relative paths when served from Spring Boot
+        const API_BASE_URL = ''; // Empty for same-origin requests
+        const TOKEN_EXPIRY_MS = 72000000; // 20 hours
+        let jwtToken = null;
+        let tokenExpiry = null;
+        let isCheckingConnection = false;
+
+        // DOM Elements
+        const connectionStatusEl = document.getElementById('connectionStatus');
+        const checkConnectionBtn = document.getElementById('checkConnectionBtn');
+        const lastCheckedEl = document.getElementById('lastChecked');
+        const loginBtn = document.getElementById('loginBtn');
+        const logoutBtn = document.getElementById('logoutBtn');
+        const copyTokenBtn = document.getElementById('copyTokenBtn');
+        const tokenSectionEl = document.getElementById('tokenSection');
+        const tokenDisplayEl = document.getElementById('tokenDisplay');
+        const tokenExpiryEl = document.getElementById('tokenExpiry');
+        const getBinBtn = document.getElementById('getBinBtn');
+        const getMessageBtn = document.getElementById('getMessageBtn');
+        const getAllMessagesBtn = document.getElementById('getAllMessagesBtn');
+        const binResultEl = document.getElementById('binResult');
+        const binDetailsEl = document.getElementById('binDetails');
+        const messageResultEl = document.getElementById('messageResult');
+        const messageDetailsEl = document.getElementById('messageDetails');
+        const responseLogEl = document.getElementById('responseLog');
+        const clearLogBtn = document.getElementById('clearLogBtn');
+        const exportLogBtn = document.getElementById('exportLogBtn');
+        const logCountEl = document.getElementById('logCount');
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            loadTokenFromStorage();
+            updateTokenDisplay();
+            checkBackendConnection();
+            setupEventListeners();
+            setupFormValidation();
+            startPeriodicHealthCheck();
+        });
+
+        // Setup event listeners
+        function setupEventListeners() {
+            checkConnectionBtn.addEventListener('click', () => withLoading(checkBackendConnection, checkConnectionBtn));
+            loginBtn.addEventListener('click', handleLogin);
+            logoutBtn.addEventListener('click', handleLogout);
+            copyTokenBtn.addEventListener('click', copyTokenToClipboard);
+            getBinBtn.addEventListener('click', () => withLoading(handleGetBin, getBinBtn));
+            getMessageBtn.addEventListener('click', () => withLoading(handleGetMessage, getMessageBtn));
+            getAllMessagesBtn.addEventListener('click', () => withLoading(handleGetAllMessages, getAllMessagesBtn));
+            clearLogBtn.addEventListener('click', clearResponseLog);
+            exportLogBtn.addEventListener('click', exportResponseLog);
+
+            // Enter key support
+            document.getElementById('password').addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    handleLogin();
+                }
+            });
+
+            // Input validation on blur
+            document.querySelectorAll('input[required]').forEach(input => {
+                input.addEventListener('blur', validateInput);
+            });
+        }
+
+        // Form validation setup
+        function setupFormValidation() {
+            const forms = document.querySelectorAll('.needs-validation');
+            forms.forEach(form => {
+                form.addEventListener('submit', function(event) {
+                    if (!form.checkValidity()) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                    }
+                    form.classList.add('was-validated');
+                }, false);
+            });
+        }
+
+        // Load token from storage
+        function loadTokenFromStorage() {
+            jwtToken = localStorage.getItem('jwtToken');
+            const storedExpiry = localStorage.getItem('tokenExpiry');
+
+            if (storedExpiry) {
+                tokenExpiry = parseInt(storedExpiry);
+                // Check if token is still valid
+                if (Date.now() > tokenExpiry) {
+                    showToast('Your session has expired. Please login again.', 'warning');
+                    clearToken();
+                }
+            }
+        }
+
+        // Update connection status
+        function updateConnectionStatus(connected) {
+            const indicator = connectionStatusEl.querySelector('.status-indicator');
+            const text = connectionStatusEl.querySelector('span:last-child');
+            lastCheckedEl.textContent = new Date().toLocaleTimeString();
+
+            if (connected) {
+                indicator.className = 'status-indicator status-connected';
+                text.textContent = 'Backend connected';
+            } else {
+                indicator.className = 'status-indicator status-disconnected';
+                text.textContent = 'Backend not connected';
+            }
+        }
+
+        // Check backend connection
+        async function checkBackendConnection() {
+            if (isCheckingConnection) return;
+
+            isCheckingConnection = true;
+            try {
+                const response = await fetch(`${API_BASE_URL}/user/login`, {
+                    method: 'HEAD'
+                });
+                updateConnectionStatus(true);
+                logResponse('Backend connection check', 'SUCCESS', 'Backend is reachable');
+            } catch (error) {
+                updateConnectionStatus(false);
+                logResponse('Backend connection check', 'ERROR', `Failed to connect: ${error.message}`);
+                showToast('Cannot connect to backend', 'danger');
+            } finally {
+                isCheckingConnection = false;
+            }
+        }
+
+        // Start periodic health check
+        function startPeriodicHealthCheck() {
+            setInterval(() => {
+                if (!isCheckingConnection) {
+                    checkBackendConnection();
+                }
+            }, 30000); // Every 30 seconds
+        }
+
+        // Handle login
+        async function handleLogin() {
+            const username = document.getElementById('username').value.trim();
+            const password = document.getElementById('password').value;
+
+            // Validate inputs
+            if (!validateLoginForm()) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/user/login`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        username: username,
+                        password: password
+                    })
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    if (data.code === 200 && data.data && data.data.token) {
+                        setToken(data.data.token);
+                        showToast(`Logged in successfully as ${username}`, 'success');
+                        logResponse('User Login', 'SUCCESS', `Logged in as ${username}, token received`);
+                    } else {
+                        const errorMsg = data.message || 'Invalid credentials';
+                        showToast(`Login failed: ${errorMsg}`, 'danger');
+                        logResponse('User Login', 'ERROR', `Login failed: ${errorMsg}`);
+                    }
+                } else {
+                    const errorText = await response.text();
+                    showToast(`Login failed: HTTP ${response.status}`, 'danger');
+                    logResponse('User Login', 'ERROR', `HTTP ${response.status}: ${errorText}`);
+                }
+            } catch (error) {
+                showToast(`Network error: ${error.message}`, 'danger');
+                logResponse('User Login', 'ERROR', `Network error: ${error.message}`);
+            }
+        }
+
+        // Validate login form
+        function validateLoginForm() {
+            const username = document.getElementById('username');
+            const password = document.getElementById('password');
+            let isValid = true;
+
+            if (!username.value.trim()) {
+                username.classList.add('is-invalid');
+                isValid = false;
+            } else {
+                username.classList.remove('is-invalid');
+            }
+
+            if (!password.value) {
+                password.classList.add('is-invalid');
+                isValid = false;
+            } else {
+                password.classList.remove('is-invalid');
+            }
+
+            return isValid;
+        }
+
+        // Validate individual input
+        function validateInput(event) {
+            const input = event.target;
+            if (!input.value.trim() && input.hasAttribute('required')) {
+                input.classList.add('is-invalid');
+            } else {
+                input.classList.remove('is-invalid');
+            }
+        }
+
+        // Handle logout
+        function handleLogout() {
+            clearToken();
+            showToast('Logged out successfully', 'info');
+            logResponse('User Logout', 'INFO', 'User logged out');
+        }
+
+        // Set token
+        function setToken(token) {
+            jwtToken = token;
+            tokenExpiry = Date.now() + TOKEN_EXPIRY_MS;
+
+            localStorage.setItem('jwtToken', jwtToken);
+            localStorage.setItem('tokenExpiry', tokenExpiry.toString());
+
+            updateTokenDisplay();
+
+            // Schedule token expiry warning (1 hour before)
+            const warningTime = tokenExpiry - 3600000;
+            if (warningTime > Date.now()) {
+                setTimeout(() => {
+                    showToast('Your session will expire in 1 hour', 'warning');
+                }, warningTime - Date.now());
+            }
+        }
+
+        // Clear token
+        function clearToken() {
+            jwtToken = null;
+            tokenExpiry = null;
+            localStorage.removeItem('jwtToken');
+            localStorage.removeItem('tokenExpiry');
+            updateTokenDisplay();
+        }
+
+        // Update token display
+        function updateTokenDisplay() {
+            if (jwtToken && tokenExpiry && Date.now() < tokenExpiry) {
+                tokenSectionEl.style.display = 'block';
+                tokenDisplayEl.textContent = jwtToken;
+
+                // Calculate time remaining
+                const timeRemaining = tokenExpiry - Date.now();
+                const hours = Math.floor(timeRemaining / 3600000);
+                const minutes = Math.floor((timeRemaining % 3600000) / 60000);
+                tokenExpiryEl.textContent = `(expires in ${hours}h ${minutes}m)`;
+
+                document.getElementById('username').disabled = true;
+                document.getElementById('password').disabled = true;
+                loginBtn.disabled = true;
+            } else {
+                tokenSectionEl.style.display = 'none';
+                tokenDisplayEl.textContent = '';
+                tokenExpiryEl.textContent = '';
+                document.getElementById('username').disabled = false;
+                document.getElementById('password').disabled = false;
+                loginBtn.disabled = false;
+
+                // Clear invalid token
+                if (jwtToken) {
+                    clearToken();
+                }
+            }
+        }
+
+        // Copy token to clipboard
+        async function copyTokenToClipboard() {
+            try {
+                await navigator.clipboard.writeText(jwtToken);
+                showToast('Token copied to clipboard', 'success');
+            } catch (err) {
+                showToast('Failed to copy token', 'danger');
+            }
+        }
+
+        // Handle get bin details
+        async function handleGetBin() {
+            if (!validateToken()) return;
+
+            const binId = document.getElementById('binId').value;
+            if (!binId || binId < 1) {
+                showToast('Please enter a valid bin ID (minimum 1)', 'warning');
+                document.getElementById('binId').classList.add('is-invalid');
+                return;
+            }
+
+            try {
+                // Note: The endpoint is /bin/detail{bid} without slash
+                const response = await fetch(`${API_BASE_URL}/bin/detail${binId}`, {
+                    method: 'GET',
+                    headers: {
+                        'token': jwtToken
+                    }
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    binResultEl.style.display = 'block';
+                    binDetailsEl.textContent = JSON.stringify(data, null, 2);
+                    logResponse('Get Bin Details', 'SUCCESS', `Retrieved details for bin ID: ${binId}`);
+                } else if (response.status === 401) {
+                    handleUnauthorized();
+                } else {
+                    const errorText = await response.text();
+                    showToast(`Failed to get bin: HTTP ${response.status}`, 'danger');
+                    logResponse('Get Bin Details', 'ERROR', `HTTP ${response.status}: ${errorText}`);
+                }
+            } catch (error) {
+                showToast(`Network error: ${error.message}`, 'danger');
+                logResponse('Get Bin Details', 'ERROR', `Network error: ${error.message}`);
+            }
+        }
+
+        // Handle get message by ID
+        async function handleGetMessage() {
+            if (!validateToken()) return;
+
+            const messageId = document.getElementById('messageId').value;
+            if (!messageId || messageId < 1) {
+                showToast('Please enter a valid message ID (minimum 1)', 'warning');
+                document.getElementById('messageId').classList.add('is-invalid');
+                return;
+            }
+
+            try {
+                // Using query parameter version: /message?mid={mid}
+                const response = await fetch(`${API_BASE_URL}/message?mid=${messageId}`, {
+                    method: 'GET',
+                    headers: {
+                        'token': jwtToken
+                    }
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    messageResultEl.style.display = 'block';
+                    messageDetailsEl.textContent = JSON.stringify(data, null, 2);
+                    logResponse('Get Message by ID', 'SUCCESS', `Retrieved message ID: ${messageId}`);
+                } else if (response.status === 401) {
+                    handleUnauthorized();
+                } else {
+                    const errorText = await response.text();
+                    showToast(`Failed to get message: HTTP ${response.status}`, 'danger');
+                    logResponse('Get Message by ID', 'ERROR', `HTTP ${response.status}: ${errorText}`);
+                }
+            } catch (error) {
+                showToast(`Network error: ${error.message}`, 'danger');
+                logResponse('Get Message by ID', 'ERROR', `Network error: ${error.message}`);
+            }
+        }
+
+        // Handle get all messages (paginated)
+        async function handleGetAllMessages() {
+            if (!validateToken()) return;
+
+            const pageNumber = document.getElementById('pageNumber').value || 1;
+            if (pageNumber < 1) {
+                showToast('Please enter a valid page number (minimum 1)', 'warning');
+                document.getElementById('pageNumber').classList.add('is-invalid');
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/message/all/${pageNumber}`, {
+                    method: 'GET',
+                    headers: {
+                        'token': jwtToken
+                    }
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    messageResultEl.style.display = 'block';
+                    messageDetailsEl.textContent = JSON.stringify(data, null, 2);
+                    logResponse('Get All Messages', 'SUCCESS', `Retrieved page ${pageNumber} of messages`);
+                } else if (response.status === 401) {
+                    handleUnauthorized();
+                } else {
+                    const errorText = await response.text();
+                    showToast(`Failed to get messages: HTTP ${response.status}`, 'danger');
+                    logResponse('Get All Messages', 'ERROR', `HTTP ${response.status}: ${errorText}`);
+                }
+            } catch (error) {
+                showToast(`Network error: ${error.message}`, 'danger');
+                logResponse('Get All Messages', 'ERROR', `Network error: ${error.message}`);
+            }
+        }
+
+        // Validate token
+        function validateToken() {
+            if (!jwtToken) {
+                showToast('Please login first', 'warning');
+                return false;
+            }
+
+            if (tokenExpiry && Date.now() > tokenExpiry) {
+                showToast('Your session has expired. Please login again.', 'warning');
+                clearToken();
+                return false;
+            }
+
+            return true;
+        }
+
+        // Handle unauthorized (401) responses
+        function handleUnauthorized() {
+            showToast('Session expired. Please login again.', 'warning');
+            logResponse('API Request', 'ERROR', 'Unauthorized - Please login again');
+            clearToken();
+        }
+
+        // Show toast notification
+        function showToast(message, type = 'info') {
+            const toastContainer = document.querySelector('.toast-container');
+            const toastId = 'toast-' + Date.now();
+
+            const toast = document.createElement('div');
+            toast.className = `toast align-items-center text-bg-${type} border-0`;
+            toast.setAttribute('role', 'alert');
+            toast.setAttribute('aria-live', 'assertive');
+            toast.setAttribute('aria-atomic', 'true');
+            toast.id = toastId;
+
+            toast.innerHTML = `
+                <div class="d-flex">
+                    <div class="toast-body">${message}</div>
+                    <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+                </div>
+            `;
+
+            toastContainer.appendChild(toast);
+            const bsToast = new bootstrap.Toast(toast, { delay: 5000 });
+            bsToast.show();
+
+            // Remove from DOM after hiding
+            toast.addEventListener('hidden.bs.toast', () => {
+                toast.remove();
+            });
+        }
+
+        // With loading wrapper
+        async function withLoading(operation, button) {
+            const buttonText = button.querySelector('.btn-text');
+            const originalText = buttonText.textContent;
+
+            button.disabled = true;
+            buttonText.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Loading...';
+
+            try {
+                await operation();
+            } finally {
+                button.disabled = false;
+                buttonText.textContent = originalText;
+            }
+        }
+
+        // Log API responses
+        function logResponse(operation, status, message) {
+            const timestamp = new Date().toLocaleTimeString();
+            const logEntry = document.createElement('div');
+            logEntry.className = 'mb-2';
+
+            let statusBadge = '';
+            if (status === 'SUCCESS') {
+                statusBadge = '<span class="badge bg-success">SUCCESS</span>';
+            } else if (status === 'ERROR') {
+                statusBadge = '<span class="badge bg-danger">ERROR</span>';
+            } else {
+                statusBadge = '<span class="badge bg-info">INFO</span>';
+            }
+
+            logEntry.innerHTML = `
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <strong>${operation}</strong>
+                        ${statusBadge}
+                        <div class="text-muted small">${message}</div>
+                    </div>
+                    <div class="text-muted small">${timestamp}</div>
+                </div>
+            `;
+
+            // Remove placeholder if present
+            const placeholder = responseLogEl.querySelector('.text-muted');
+            if (placeholder) {
+                responseLogEl.removeChild(placeholder);
+            }
+
+            responseLogEl.insertBefore(logEntry, responseLogEl.firstChild);
+
+            // Limit log entries
+            const entries = responseLogEl.children;
+            if (entries.length > 10) {
+                responseLogEl.removeChild(entries[entries.length - 1]);
+            }
+
+            // Update log count
+            logCountEl.textContent = entries.length;
+        }
+
+        // Clear response log
+        function clearResponseLog() {
+            responseLogEl.innerHTML = '<div class="text-muted">API responses will appear here...</div>';
+            logCountEl.textContent = '0';
+        }
+
+        // Export response log
+        function exportResponseLog() {
+            const entries = Array.from(responseLogEl.children).map(entry => {
+                return entry.textContent.replace(/\s+/g, ' ').trim();
+            }).join('\n');
+
+            const blob = new Blob([entries], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `lj-bin-log-${new Date().toISOString().slice(0, 10)}.txt`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            showToast('Log exported successfully', 'success');
+        }
+    </script>
+</body>
+</html>
